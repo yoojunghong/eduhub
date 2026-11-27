@@ -57,3 +57,8 @@ export function apiServerMessage(error: unknown, fallback = '요청을 처리하
   const { body } = readError(error);
   return codeMessage(body) ?? (body?.message || fallback);
 }
+
+/** 오류의 HTTP 상태. 응답이 없으면(네트워크 오류 등) undefined. */
+export function apiErrorStatus(error: unknown): number | undefined {
+  return readError(error).status;
+}

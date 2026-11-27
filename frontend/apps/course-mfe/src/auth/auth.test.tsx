@@ -177,6 +177,19 @@ describe('LoginPage', () => {
     expect(tokenStore.getToken()).toBeNull();
   });
 
+  test.each([
+    ['서버가 꺼져 있으면(응답 없음)', new Error('Network Error')],
+    ['5xx면', { response: { status: 500 } }],
+  ])('%s 비밀번호 오류가 아니라 서버 연결 안내를 보여 준다', async (_label, rejection) => {
+    login.mockRejectedValue(rejection);
+    renderAt('/login');
+
+    submit('E1001', 'dev-password');
+
+    expect(await screen.findByText('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument();
+    expect(screen.queryByText('사번 또는 비밀번호가 올바르지 않습니다.')).not.toBeInTheDocument();
+  });
+
   describe('개발용 계정 안내', () => {
     const original = process.env.NODE_ENV;
     afterEach(() => {
