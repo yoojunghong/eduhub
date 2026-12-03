@@ -56,6 +56,8 @@ public class Notification {
   public static Notification of(EnrollmentConfirmedEvent event, OffsetDateTime now) {
     Objects.requireNonNull(event, "event");
     Objects.requireNonNull(now, "now");
+    Objects.requireNonNull(event.courseTitle(), "courseTitle");
+    Objects.requireNonNull(event.startDate(), "startDate");
     boolean promoted = event.reason() == EnrollmentConfirmedEvent.Reason.PROMOTED;
     NotificationType type =
         promoted ? NotificationType.WAITLIST_PROMOTED : NotificationType.ENROLLMENT_CONFIRMED;
