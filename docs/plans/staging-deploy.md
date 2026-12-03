@@ -17,6 +17,13 @@
 
 권장: **A** (토이 저장소, 사내 코드·비밀 없음, Ruleset과 승인 게이트를 그대로 유지). 개발자 결정 필요.
 
+**A안의 남은 위험 (critical-reviewer, 2026-12-03)**: 스테이징 비밀이 PC 파일에 있으므로 이 러너에서 도는 **모든 잡**이 그 파일을 읽을 수 있다 (승인 게이트는 deploy 잡에만).
+- 포크 PR을 "Approve and run" 하기 전에 `.github/` 변경 여부를 반드시 확인 (PR이 `runs-on`을 self-hosted로 바꿀 수 있다) → 런북에 명시
+- 승인 실수 = 스테이징 DB 비밀번호·JWT 키 유출 → 런북의 키 교체 절차(credentials.txt 줄 삭제 → setup 재실행)
+- `C:\eduhub-staging`은 관리자·SYSTEM·러너 계정만 접근 (setup 스크립트가 상속을 끊고 확인). 러너 재등록은 하지 않음: 이 PC의 다른 로컬 사용자는 소유자 계정뿐
+- 외부 액션은 커밋 SHA로 고정 (deploy 워크플로)
+- 롤백은 jar만. Flyway 마이그레이션은 이전 버전과 호환되게(확장 후 축소)
+
 ## 교재와 다른 점 (실제 코드 기준)
 | 교재 | 이 저장소 | 결정 |
 |---|---|---|
@@ -38,6 +45,13 @@
 | **S5 런북** (Step 8) | `docs/runbook.md` (새) | 맨 앞 "증상 → 어느 절" 표. 절: 로컬 빌드·테스트 / 백엔드 스테이징 배포 / 백엔드 롤백(`-Rollback`·`-Version`, `deploy-history.log`) / 프론트 배포·롤백(7-4 ①~④) / 수동 핫픽스 / 권한·승인자 / 자주 겪는 문제(4-9). 명령은 셸 표시 코드 블록, 실제 경로, 비밀은 위치만 | 문서 검토 |
 
 **외부 액션** (공식, 메이저 고정): `actions/checkout@v4`, `actions/setup-java@v4`, `gradle/actions/setup-gradle@v4`, `actions/setup-node@v4`, `actions/upload-artifact@v4`, `actions/download-artifact@v4`
+
+## 변경 (2026-12-03, 개발자 요청: 사람 몫 최소화)
+- H2의 staging **Secret은 쓰지 않는다**. `scripts/setup-staging-pc.ps1`(관리자 1회 실행)이 DB·JWT·러너 계정 비밀번호를 PC에서 무작위로 만들어
+  `C:\eduhub-staging\admin\credentials.txt`(관리자만)와 `backend\config\application.properties`(관리자·SYSTEM·러너 계정만, BOM 없음)에 둔다.
+  배포 스크립트는 Secret이 넘어오지 않으면 이 파일을 그대로 쓴다 (S3 설계 그대로)
+- H3·H4는 같은 스크립트가 처리 (PostgreSQL 16 winget 설치, UTF8 DB, 로컬 계정 `eduhub-runner`, 실행 정책, 폴더 권한, 러너 zip SHA256 확인·서비스 등록, `EduHubBackend` 작업). 사람은 관리자 승인과 러너 등록 토큰 붙여 넣기만
+- 결과: staging 환경(승인자·main만·Variable 3개) 설정, 러너 서비스 Running, **Runner Check 통과**(run 47050834451)
 
 ## 사람 몫 (스테이징 PC = 이 PC로 가정)
 

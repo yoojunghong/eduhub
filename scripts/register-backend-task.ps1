@@ -9,7 +9,8 @@ param(
     [string]$TaskName = 'EduHubBackend',
     [string]$JavaExe,                                       # JDK 21 이상의 java.exe 전체 경로. 기본: 시스템 PATH의 java.exe
     [string]$SpringProfile = 'staging',
-    [Parameter(Mandatory = $true)][string]$User             # self-hosted runner 서비스와 같은 계정을 권장
+    [Parameter(Mandatory = $true)][string]$User,            # self-hosted runner 서비스와 같은 계정을 권장
+    [SecureString]$Password                                 # 주면 비밀번호 창을 띄우지 않는다 (setup-staging-pc.ps1이 사용)
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1은 param 기본값 계산 때 $PSScriptRoot가 비어 있을 수 있어 본문에서 정한다
@@ -29,10 +30,18 @@ $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$cred = Get-Credential -UserName $User -Message "작업을 실행할 계정($User)의 비밀번호"
+if ($Password) { $cred = New-Object System.Management.Automation.PSCredential($User, $Password) }
+else { $cred = Get-Credential -UserName $User -Message "작업을 실행할 계정($User)의 비밀번호" }
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
     -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
-Write-Host "등록 완료: 작업 '$TaskName' → $JavaExe $argLine (작업 폴더 $Root)"
+# 실행 계정(러너, 비관리자)이 배포 때 이 작업을 멈추고 켤 수 있게 작업 보안 설명자에 읽기·실행 권한을 더한다
+# (-Force 재등록하면 보안 설명자가 초기화되므로 등록할 때마다 다시 넣는다)
+$userSid = (New-Object Security.Principal.NTAccount $cred.UserName).Translate([Security.Principal.SecurityIdentifier]).Value
+$sched = New-Object -ComObject Schedule.Service; $sched.Connect()
+$taskObj = $sched.GetFolder('\').GetTask($TaskName)
+$sddl = $taskObj.GetSecurityDescriptor(4)   # DACL만
+if ($sddl -notmatch [regex]::Escape(";;;$userSid)")) { $taskObj.SetSecurityDescriptor($sddl + "(A;;GRGX;;;$userSid)", 0) }
+Write-Host "등록 완료: 작업 '$TaskName' → $JavaExe $argLine (작업 폴더 $Root). $($cred.UserName)에 시작·중지 권한"
 Write-Host "처음 한 번은 jar가 없으므로 배포 스크립트(deploy-backend.ps1 -Jar ...)로 첫 버전을 배포하세요."
 Write-Host ""
 Write-Host "다음을 확인하세요 (이 스크립트는 실행하지 않습니다):"
