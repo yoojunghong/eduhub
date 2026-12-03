@@ -1,4 +1,4 @@
-import type { CurrentUser } from '@eduhub/api-client';
+import type { CurrentUser } from './generated';
 
 const TOKEN_KEY = 'eduhub.accessToken';
 const USER_KEY = 'eduhub.user';

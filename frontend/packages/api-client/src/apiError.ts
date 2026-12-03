@@ -1,4 +1,4 @@
-import type { ErrorResponse } from '@eduhub/api-client';
+import type { ErrorResponse } from './generated';
 
 /**
  * 생성 클라이언트(Axios)가 던진 오류에서 HTTP 상태와 ErrorResponse(code, message)를 꺼낸다.

@@ -3,12 +3,13 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './AuthContext';
 import { RequireAuth } from './RequireAuth';
 import { LoginPage } from './LoginPage';
-import { authApi } from '../api/clients';
-import { tokenStore } from '../api/tokenStore';
-import { UNAUTHORIZED_EVENT } from '../api/unauthorized';
+import { authApi, tokenStore, UNAUTHORIZED_EVENT } from '@eduhub/api-client';
 import { routerFuture } from '../routerFuture';
 
-jest.mock('../api/clients', () => ({ authApi: { me: jest.fn(), login: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({
+  ...jest.requireActual('@eduhub/api-client'),
+  authApi: { me: jest.fn(), login: jest.fn() },
+}));
 declare const process: { env: Record<string, string | undefined> };
 const me = authApi.me as jest.Mock;
 const login = authApi.login as jest.Mock;

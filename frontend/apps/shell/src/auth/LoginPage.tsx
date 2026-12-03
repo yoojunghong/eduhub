@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useAuth } from './AuthContext';
 import { isDevMode } from './devMode';
-import { apiErrorStatus } from '../api/apiError';
+import { apiErrorStatus } from '@eduhub/api-client';
 
 const BAD_CREDENTIALS = '사번 또는 비밀번호가 올바르지 않습니다.';
 const SERVER_UNAVAILABLE = '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.';

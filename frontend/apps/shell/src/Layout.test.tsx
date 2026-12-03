@@ -3,12 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Layout } from './Layout';
 import { AuthProvider, useAuth } from './auth/AuthContext';
-import { authApi } from './api/clients';
-import { tokenStore } from './api/tokenStore';
 import { routerFuture } from './routerFuture';
-import { UNAUTHORIZED_EVENT } from './api/unauthorized';
+import { authApi, tokenStore, UNAUTHORIZED_EVENT } from '@eduhub/api-client';
 
-jest.mock('./api/clients', () => ({ authApi: { me: jest.fn(), login: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({
+  ...jest.requireActual('@eduhub/api-client'),
+  authApi: { me: jest.fn(), login: jest.fn() },
+}));
 const me = authApi.me as jest.Mock;
 
 const renderAt = (path: string) =>
