@@ -20,12 +20,15 @@
     ],
     "ask": [
       "Bash(git push *)",
-      "Bash(docker *)"
+      "Bash(docker *)",
+      "Edit(./.github/workflows/**)",
+      "Write(./.github/workflows/**)"
     ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./backend/src/main/resources/application-prod.yml)",
+      "Read(**/config/application.properties)",
       "Bash(git push --force*)",
       "Bash(git push * --force*)",
       "Bash(./gradlew flywayClean*)",

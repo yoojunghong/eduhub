@@ -21,7 +21,8 @@
 | 교재 | 이 저장소 | 결정 |
 |---|---|---|
 | `EDUHUB_JWT_SECRET` Base64 디코드 32바이트 이상 | `JwtConfig`는 **UTF-8 바이트 길이 32 이상**만 검사 | `new-jwt-secret.ps1`은 32바이트 난수를 Base64(44자)로 → 지금 검사 통과. 코드는 안 바꿈 |
-| 루트 `.env.example` | 없음 (`application-dev.yml` 주석만 언급) | 루트에 새로 만든다 (dev 변수 + staging 변수 이름만) |
+| 루트 `.env.example` | 이미 있음(추적 중). 단 `.claude/settings.json`의 `Read(./.env.*)` deny가 Claude의 읽기·쓰기를 모두 막음 | staging 변수 이름(`DB_URL`·`DB_USERNAME`·`DB_PASSWORD`) 추가는 **개발자가 직접**. `application-prod.yml`도 같은 이유로 개발자가 staging.yml을 복사해 만든다 |
+| Swagger·로그 | 교재 Step 6 체크리스트: 스테이징·운영은 API 문서 끔, 로그 INFO | staging·prod yml에 `springdoc.*.enabled: false`, `logging.level.root: INFO` |
 | 스테이징 DB | 이 PC에 PostgreSQL 서비스 없음 (JDK 21은 있음) | 사람이 PostgreSQL 설치·DB/계정 생성 (H3) |
 | 워크플로 이름 `Deploy backend` | 목표 화면이 `Deploy Backend (Staging)` | `name:`을 목표 화면에 맞춘다 |
 | actionlint로 검사 | 이 PC에 없음 | 설치(다운로드)는 승인 받고. 거절 시 push 후 GitHub의 워크플로 문법 검사로 대신 |
@@ -42,10 +43,10 @@
 
 | # | 할 일 | 언제 |
 |---|---|---|
-| H1 | 0장 A/B/C 결정 (A면 Settings → Actions → General의 포크 PR 승인 설정) | 구현 전 |
+| H1 | 0장 A/B/C 결정 → **A 승인(2026-12-03)**, 포크 PR "Require approval for all external contributors" 저장 완료. **러너 등록(H4) 전에 반드시 이 설정이 유지돼야 한다** | 완료 |
 | H2 | Settings → Environments → `staging`: 필수 승인자 본인, Deployment branches `main`만. Secrets `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`·`EDUHUB_JWT_SECRET`(S2 스크립트로 생성), Variables `BACKEND_ROOT=C:\eduhub-staging\backend`, `FRONTEND_WEB_ROOT=C:\eduhub-staging\web`, `APP_URL=http://localhost:8080` | S2 뒤 |
 | H3 | PostgreSQL 16 설치, `eduhub_staging` DB·계정 생성 | S3 확인 전 |
-| H4 | 관리자 PowerShell: 로컬 계정 `eduhub-runner` 생성, `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`, Settings → Actions → Runners → New runner(Windows)의 토큰으로 `config.cmd`(이름표 `eduhub-staging`, 서비스로, 계정 `eduhub-runner`), `register-backend-task.ps1` 실행. JDK 21이 **시스템 PATH**에 있어야 함 | S2 병합 뒤 |
+| H4 | 관리자 PowerShell: 로컬 계정 `eduhub-runner` 생성, `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`, Settings → Actions → Runners → New runner(Windows)의 토큰으로 `config.cmd`(이름표 `eduhub-staging`, 서비스로, 계정 `eduhub-runner`), `register-backend-task.ps1` 실행. JDK 21이 **시스템 PATH**에 있어야 함. 이어서 `icacls C:\eduhub-staging /grant "eduhub-runner:(OI)(CI)M"`(러너 계정이 jar·설정을 바꿀 수 있게), 러너 계정으로 `Stop-/Start-ScheduledTask EduHubBackend`가 되는지 확인 | S2 병합 뒤 |
 | H5 | Runner Check 수동 실행 → 초록 확인 | H4 뒤 |
 | H6 | 배포 승인(Review deployments)과 확인 B1~B5, D1~D5, 런북 교대 확인 | 병합 뒤 |
 

@@ -1,0 +1,18 @@
+# 운영 배포용. DB 접속 정보는 환경 변수 또는 작업 폴더의 config/application.properties(배포 스크립트가 씀)로만 받는다 (.env.example 참고, NFR-03)
+# 기본값을 두지 않는다. 값이 없으면 기동이 실패해야 한다
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+springdoc:
+  # 스테이징·운영은 API 문서 비공개
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO

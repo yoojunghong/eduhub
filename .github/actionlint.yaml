@@ -1,0 +1,4 @@
+# .github/actionlint.yaml — actionlint가 직접 정한 러너 이름표를 알도록 (actionlint를 쓰는 팀만)
+self-hosted-runner:
+  labels:
+    - eduhub-staging   # 스테이징 PC(백엔드와 화면 폴더가 있는 Windows)의 runner (7회차 Step 7-1 ②(러너 등록), 7-2·7-3에서 사용)
