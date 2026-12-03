@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseRepository;
@@ -18,6 +20,7 @@ import com.example.eduhub.notification.domain.Notification;
 import com.example.eduhub.notification.domain.NotificationRepository;
 import com.example.eduhub.notification.domain.NotificationType;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -48,6 +51,7 @@ class NotificationEventTest {
   @Autowired private CourseRepository courseRepository;
   @Autowired private CourseSessionRepository sessionRepository;
   @Autowired private TransactionTemplate tx;
+  @Autowired private Clock clock;
 
   @MockitoSpyBean private NotificationService notificationService;
 
@@ -70,7 +74,7 @@ class NotificationEventTest {
   private Long saveDirect(Long sessionId, Long employeeId, boolean confirmed) {
     return tx.execute(status -> {
       CourseSession session = sessionRepository.findById(sessionId).orElseThrow();
-      OffsetDateTime now = OffsetDateTime.now();
+      OffsetDateTime now = OffsetDateTime.now(clock);
       Enrollment e =
           confirmed
               ? Enrollment.confirm(session, employeeId, now)
@@ -82,7 +86,7 @@ class NotificationEventTest {
   @Test
   @DisplayName("1. 확정 신청하면 확정 알림이 1건 남는다")
   void confirmedEnrollment_createsNotification() {
-    Long sessionId = createSession(LocalDate.now().plusDays(10), 2);
+    Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
 
     EnrollmentResponse response = enrollmentService.enroll(sessionId, 1001L);
 
@@ -98,7 +102,7 @@ class NotificationEventTest {
   @Test
   @DisplayName("2. 대기 신청에는 알림이 없다")
   void waitingEnrollment_noNotification() {
-    Long sessionId = createSession(LocalDate.now().plusDays(10), 2);
+    Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
     enrollmentService.enroll(sessionId, 1L);
     enrollmentService.enroll(sessionId, 4L);
     notificationRepository.deleteAll();
@@ -112,7 +116,7 @@ class NotificationEventTest {
   @Test
   @DisplayName("3. 확정자가 취소하면 대기 1순위에게만 승급 알림이 간다")
   void cancelConfirmed_notifiesPromotedOnly() {
-    Long sessionId = createSession(LocalDate.now().plusDays(10), 2);
+    Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
     Long confirmedId = enrollmentService.enroll(sessionId, 1L).id();
     enrollmentService.enroll(sessionId, 4L);
     Long waitingId = enrollmentService.enroll(sessionId, 2L).id();
@@ -134,7 +138,7 @@ class NotificationEventTest {
   @DisplayName("4. 시작 전날 취소는 승급이 없어 새 알림도 없다")
   void cancelOnDayBeforeStart_noNotification() {
     // 신청은 시작 전날까지만 가능하므로 시작이 내일인 회차에는 신청을 직접 저장해 둔다
-    Long sessionId = createSession(LocalDate.now().plusDays(1), 2);
+    Long sessionId = createSession(LocalDate.now(clock).plusDays(1), 2);
     Long confirmedId = saveDirect(sessionId, 1L, true);
     saveDirect(sessionId, 2L, false);
 
@@ -146,7 +150,7 @@ class NotificationEventTest {
   @Test
   @DisplayName("5. 트랜잭션이 롤백되면 신청도 알림도 남지 않는다")
   void rollback_noEnrollmentNoNotification() {
-    Long sessionId = createSession(LocalDate.now().plusDays(10), 2);
+    Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
 
     assertThatThrownBy(() ->
             tx.execute(status -> {
@@ -156,13 +160,14 @@ class NotificationEventTest {
         .isInstanceOf(IllegalStateException.class);
 
     assertThat(enrollmentRepository.count()).isZero();
+    verify(notificationService, never()).record(any());
     assertThat(notificationRepository.count()).isZero();
   }
 
   @Test
   @DisplayName("6. 알림 저장이 실패해도 신청은 정상 완료된다")
   void notificationFailure_doesNotAffectEnrollment() {
-    Long sessionId = createSession(LocalDate.now().plusDays(10), 2);
+    Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
     doThrow(new IllegalStateException("저장 실패")).when(notificationService).record(any());
 
     EnrollmentResponse response = enrollmentService.enroll(sessionId, 1001L);

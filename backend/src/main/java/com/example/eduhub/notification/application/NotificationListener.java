@@ -25,7 +25,10 @@ public class NotificationListener {
       notificationService.record(event);
     } catch (RuntimeException e) {
       log.warn(
-          "notification failed: enrollmentId={}, reason={}", event.enrollmentId(), e.toString(), e);
+          "notification failed: enrollmentId={}, error={}",
+          event.enrollmentId(),
+          e.getClass().getSimpleName());
+      log.debug("notification failure detail: enrollmentId={}", event.enrollmentId(), e);
     }
   }
 }
