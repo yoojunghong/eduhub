@@ -9,7 +9,8 @@ param(
     [string]$TaskName = 'EduHubBackend',
     [string]$JavaExe,                                       # JDK 21 이상의 java.exe 전체 경로. 기본: 시스템 PATH의 java.exe
     [string]$SpringProfile = 'staging',
-    [Parameter(Mandatory = $true)][string]$User             # self-hosted runner 서비스와 같은 계정을 권장
+    [Parameter(Mandatory = $true)][string]$User,            # self-hosted runner 서비스와 같은 계정을 권장
+    [SecureString]$Password                                 # 주면 비밀번호 창을 띄우지 않는다 (setup-staging-pc.ps1이 사용)
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1은 param 기본값 계산 때 $PSScriptRoot가 비어 있을 수 있어 본문에서 정한다
@@ -29,7 +30,8 @@ $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$cred = Get-Credential -UserName $User -Message "작업을 실행할 계정($User)의 비밀번호"
+if ($Password) { $cred = New-Object System.Management.Automation.PSCredential($User, $Password) }
+else { $cred = Get-Credential -UserName $User -Message "작업을 실행할 계정($User)의 비밀번호" }
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
     -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
 Write-Host "등록 완료: 작업 '$TaskName' → $JavaExe $argLine (작업 폴더 $Root)"
