@@ -55,8 +55,10 @@ public class SecurityConfig {
         .formLogin(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth ->
-            // 화면 경로 허용 목록(GET만). 목록에 없는 /api 밖 경로는 anyRequest 규칙으로 인증이 필요하다
-            auth.requestMatchers(HttpMethod.GET, FrontendPaths.PUBLIC_GET)
+            // 화면 경로 허용 목록(GET·HEAD). 목록에 없는 /api 밖 경로는 anyRequest 규칙으로 인증이 필요하다
+            auth.requestMatchers(HttpMethod.GET, FrontendPaths.PUBLIC_PATHS)
+                .permitAll()
+                .requestMatchers(HttpMethod.HEAD, FrontendPaths.PUBLIC_PATHS)
                 .permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
                 .permitAll()

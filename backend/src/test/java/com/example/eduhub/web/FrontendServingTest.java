@@ -172,6 +172,67 @@ class FrontendServingTest {
         .andExpect(header().string("Cache-Control", "no-cache"));
   }
 
+  private void assertEtagRule(String uri, Path file) throws Exception {
+    String original = Files.readString(file);
+    java.nio.file.attribute.FileTime originalTime = Files.getLastModifiedTime(file);
+    try {
+      MvcResult first = mockMvc.perform(get(uri)).andExpect(status().isOk()).andReturn();
+      String etag = first.getResponse().getHeader("ETag");
+      assertThat(etag).as(uri).isNotBlank();
+      mockMvc.perform(get(uri).header("If-None-Match", etag)).andExpect(status().isNotModified());
+
+      // 롤백: 다른 내용 + 과거 수정시각. 브라우저는 이전(미래) 시각으로 If-Modified-Since 를 보낸다
+      Files.writeString(file, "ROLLED-BACK-OLD-CONTENT", StandardCharsets.UTF_8);
+      Files.setLastModifiedTime(
+          file, java.nio.file.attribute.FileTime.fromMillis(originalTime.toMillis() - 86_400_000L));
+      String ifModifiedSince =
+          java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+              java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusDays(1));
+      mockMvc
+          .perform(
+              get(uri).header("If-Modified-Since", ifModifiedSince).header("If-None-Match", etag))
+          .andExpect(status().isOk())
+          .andExpect(content().string("ROLLED-BACK-OLD-CONTENT"));
+      mockMvc
+          .perform(get(uri).header("If-Modified-Since", ifModifiedSince))
+          .andExpect(status().isOk());
+    } finally {
+      Files.writeString(file, original, StandardCharsets.UTF_8);
+      Files.setLastModifiedTime(file, originalTime);
+    }
+  }
+
+  @Test
+  @DisplayName("remoteEntry.js: ETag로만 304, 롤백(과거 시각·다른 내용)은 If-Modified-Since가 있어도 200")
+  void remoteEntry_etagNotLastModified() throws Exception {
+    assertEtagRule("/mfe/course/remoteEntry.js", WEB_ROOT.resolve("mfe/course/remoteEntry.js"));
+  }
+
+  @Test
+  @DisplayName("index.html도 같은 ETag 규칙")
+  void index_etagNotLastModified() throws Exception {
+    assertEtagRule("/index.html", WEB_ROOT.resolve("shell/index.html"));
+  }
+
+  @Test
+  @DisplayName("화면 경로는 HEAD도 토큰 없이 200, API는 HEAD도 401")
+  void head_publicForFrontendOnly() throws Exception {
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head("/index.html"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head(
+                "/mfe/course/remoteEntry.js"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head(
+                "/api/v1/me/enrollments"))
+        .andExpect(status().isUnauthorized());
+  }
+
   private void assertStatusAndNoSecret(String uri, int expected) throws Exception {
     MvcResult r = mockMvc.perform(get(URI.create(uri))).andReturn();
     assertThat(r.getResponse().getStatus()).as(uri).isEqualTo(expected);
