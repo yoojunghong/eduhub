@@ -1,28 +1,20 @@
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { Button, Chip } from '@mui/material';
-import { useAuth } from '../auth/AuthContext';
-import { apiErrorMessage } from '../api/apiError';
-import { EnrollInProgressError, useEnroll } from './hooks/useEnroll';
+import type { SessionResponse } from '@eduhub/api-client';
+import { apiErrorMessage } from '@eduhub/api-client';
+import { EnrollInProgressError, useEnroll } from '../hooks/useEnroll';
 
 type EnrollMode = 'ENROLL' | 'WAITLIST' | 'FULL';
 
-interface SessionSeats {
-  id?: number;
-  status?: string;
-  remainingSeats?: number;
-  waitingCount?: number;
-  waitlistLimit?: number;
-}
-
 /** 회차의 신청 방식. 버튼과 상태 칩이 함께 쓴다. 빈 자리가 있어도 대기자가 있으면 대기열이 먼저다 (설계 2-3). */
-function enrollMode(s: SessionSeats): EnrollMode {
+function enrollMode(s: SessionResponse): EnrollMode {
   const waitingCount = s.waitingCount ?? 0;
   if (waitingCount === 0 && (s.remainingSeats ?? 0) > 0) return 'ENROLL';
   return waitingCount < (s.waitlistLimit ?? 0) ? 'WAITLIST' : 'FULL';
 }
 
 /** 회차의 신청 가능 상태 칩 (종료·마감·대기 가능·신청 가능). */
-export function SessionStatusChip({ session }: { session: SessionSeats }) {
+export function SessionStatusChip({ session }: { session: SessionResponse }) {
   const mode = enrollMode(session);
   if (session.status === 'CLOSED') return <Chip size="small" label="종료" />;
   if (mode === 'FULL') return <Chip size="small" color="warning" label="마감" />;
@@ -37,7 +29,9 @@ export interface EnrollNotice {
 }
 
 interface Props {
-  session: SessionSeats;
+  session: SessionResponse;
+  /** 로그인 여부. 인증은 shell이 갖고 있어 prop으로 받는다 */
+  loggedIn: boolean;
   /** 과정이 종료됨 */
   courseClosed: boolean;
   /** 어느 행에서든 신청이 처리 중이면 모든 신청 버튼을 막는다 (상위가 상태를 들고 있다) */
@@ -50,12 +44,11 @@ interface Props {
 }
 
 /** 회차의 신청·대기 신청·마감 버튼. 신청 호출과 결과 문구까지 맡는다. 비로그인이면 로그인 링크. */
-export function EnrollButton({ session, courseClosed, busy, onBusyChange, onResult, onEnrolled }: Props) {
-  const { user } = useAuth();
+export function EnrollButton({ session, loggedIn, courseClosed, busy, onBusyChange, onResult, onEnrolled }: Props) {
   const location = useLocation();
   const { enroll } = useEnroll();
 
-  if (!user) {
+  if (!loggedIn) {
     return (
       <Button size="small" component={RouterLink} to="/login" state={{ from: location }}>
         로그인 후 신청

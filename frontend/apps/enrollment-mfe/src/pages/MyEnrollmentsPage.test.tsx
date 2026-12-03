@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { routerFuture } from '../routerFuture';
 import { MyEnrollmentsPage } from './MyEnrollmentsPage';
-import { enrollmentApi } from '../api/clients';
+import { enrollmentApi } from '@eduhub/api-client';
 
-jest.mock('../api/clients', () => ({ enrollmentApi: { myEnrollments: jest.fn(), cancel: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({ ...jest.requireActual('@eduhub/api-client'), enrollmentApi: { myEnrollments: jest.fn(), cancel: jest.fn() } }));
 const myEnrollments = enrollmentApi.myEnrollments as jest.Mock;
 const cancel = enrollmentApi.cancel as jest.Mock;
 

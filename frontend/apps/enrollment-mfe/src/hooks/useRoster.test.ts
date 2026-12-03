@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { adminSessionApi } from '../../api/clients';
+import { adminSessionApi } from '@eduhub/api-client';
 import { useRoster } from './useRoster';
 
-jest.mock('../../api/clients', () => ({ adminSessionApi: { roster: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({ ...jest.requireActual('@eduhub/api-client'), adminSessionApi: { roster: jest.fn() } }));
 const roster = adminSessionApi.roster as jest.Mock;
 
 beforeEach(() => roster.mockReset());

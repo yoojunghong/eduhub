@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { enrollmentApi } from '../../api/clients';
+import { enrollmentApi } from '@eduhub/api-client';
 import { useCancelEnrollment } from './useCancelEnrollment';
 
-jest.mock('../../api/clients', () => ({ enrollmentApi: { cancel: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({ ...jest.requireActual('@eduhub/api-client'), enrollmentApi: { cancel: jest.fn() } }));
 const cancel = enrollmentApi.cancel as jest.Mock;
 
 beforeEach(() => cancel.mockReset());
