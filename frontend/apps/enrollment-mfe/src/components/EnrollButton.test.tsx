@@ -108,6 +108,21 @@ test('대기 인원이 가득 차면(WAITLIST_FULL) 오류 문구를 알리고 o
   expect(onBusyChange).toHaveBeenLastCalledWith(false);
 });
 
+test('중복 신청(409)이면 이유를 알리고 onEnrolled를 부른다', async () => {
+  enroll.mockRejectedValue(
+    Object.assign(new Error('409'), { response: { status: 409, data: { code: 'DUPLICATE_ENROLLMENT' } } }),
+  );
+  renderButton();
+
+  fireEvent.click(screen.getByRole('button', { name: '신청' }));
+
+  await waitFor(() => expect(onEnrolled).toHaveBeenCalled());
+  expect(onResult).toHaveBeenLastCalledWith({
+    severity: 'error',
+    message: '이미 이 과정에 신청(확정·대기)한 내역이 있습니다.',
+  });
+});
+
 test('진행 중 두 번째 클릭은 알림·새로 고침 없이 무시하고 busy도 풀지 않는다', async () => {
   enroll.mockRejectedValue(new EnrollInProgressError());
   renderButton();
