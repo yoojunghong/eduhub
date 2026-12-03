@@ -12,9 +12,24 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { SessionResponse } from '@eduhub/api-client';
 import { useCourse } from '../hooks/useCourse';
-import { EnrollButton, SessionStatusChip, type EnrollNotice } from '../enrollment/EnrollButton';
+
+/** 신청 결과 안내. 슬롯(enrollment-mfe)이 ctx.onResult로 넘기면 상세 화면이 Alert로 보여 준다. */
+export interface EnrollNotice {
+  severity: 'success' | 'info' | 'error';
+  message: string;
+}
+
+/** 회차 행의 신청 슬롯이 받는 컨텍스트. 신청 중 잠금과 결과 안내는 상세 화면이 가진다. */
+export interface SessionActionContext {
+  courseClosed: boolean;
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onResult: (notice: EnrollNotice | undefined) => void;
+  onEnrolled: () => void;
+}
 
 function BackToList() {
   return (
@@ -34,8 +49,16 @@ export function CourseNotFound() {
   );
 }
 
-/** 과정 상세와 회차 목록(FR-02). */
-export function CourseDetailPage({ id }: { id: number }) {
+/** 과정 상세와 회차 목록(FR-02). 상태 칩·신청 버튼은 슬롯으로 받는다. */
+export function CourseDetailPage({
+  id,
+  renderSessionStatus,
+  renderSessionAction,
+}: {
+  id: number;
+  renderSessionStatus?: (session: SessionResponse) => ReactNode;
+  renderSessionAction?: (session: SessionResponse, ctx: SessionActionContext) => ReactNode;
+}) {
   const { data, loading, error, notFound, reload } = useCourse(id);
   const [enrolling, setEnrolling] = useState(false);
   const [result, setResult] = useState<EnrollNotice>();
@@ -94,18 +117,15 @@ export function CourseDetailPage({ id }: { id: number }) {
                   <TableCell>{s.place}</TableCell>
                   <TableCell align="right">{s.capacity}</TableCell>
                   <TableCell align="right">{s.remainingSeats}</TableCell>
-                  <TableCell>
-                    <SessionStatusChip session={s} />
-                  </TableCell>
+                  <TableCell>{renderSessionStatus?.(s)}</TableCell>
                   <TableCell align="right">
-                    <EnrollButton
-                      session={s}
-                      courseClosed={data.status === 'CLOSED'}
-                      busy={enrolling}
-                      onBusyChange={setEnrolling}
-                      onResult={setResult}
-                      onEnrolled={reload}
-                    />
+                    {renderSessionAction?.(s, {
+                      courseClosed: data.status === 'CLOSED',
+                      busy: enrolling,
+                      onBusyChange: setEnrolling,
+                      onResult: setResult,
+                      onEnrolled: reload,
+                    })}
                   </TableCell>
                 </TableRow>
               );

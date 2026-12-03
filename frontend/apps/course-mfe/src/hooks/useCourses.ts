@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PageResponseCourseSummaryResponse } from '@eduhub/api-client';
-import { courseApi } from '../api/clients';
+import { courseApi } from '@eduhub/api-client';
 
 export interface UseCoursesParams {
   keyword?: string;

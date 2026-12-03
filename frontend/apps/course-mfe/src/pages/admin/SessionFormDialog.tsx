@@ -9,8 +9,7 @@ import {
   Stack,
   TextField,
 } from '@mui/material';
-import type { SessionCreateRequest } from '@eduhub/api-client';
-import { apiErrorMessage } from '../../api/apiError';
+import { apiErrorMessage, type SessionCreateRequest } from '@eduhub/api-client';
 
 interface Props {
   open: boolean;

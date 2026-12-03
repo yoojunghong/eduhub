@@ -19,7 +19,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useCourseAdmin } from '../../hooks/useCourseAdmin';
-import { apiErrorMessage } from '../../api/apiError';
+import { apiErrorMessage } from '@eduhub/api-client';
 import { CourseFormDialog } from './CourseFormDialog';
 import { SessionFormDialog } from './SessionFormDialog';
 import { CourseStatusChip } from './CourseAdminPage';

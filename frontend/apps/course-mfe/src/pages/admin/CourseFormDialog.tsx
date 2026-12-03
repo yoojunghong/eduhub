@@ -10,8 +10,7 @@ import {
   Stack,
   TextField,
 } from '@mui/material';
-import type { CourseCreateRequest } from '@eduhub/api-client';
-import { apiErrorMessage } from '../../api/apiError';
+import { apiErrorMessage, type CourseCreateRequest } from '@eduhub/api-client';
 
 // 분류 조회 API가 아직 없어서 고정한다 (CourseListPage와 같은 목록. 화면을 합칠 때 한 곳으로 옮긴다)
 const CATEGORIES = ['BACKEND', 'FRONTEND', 'DEVOPS', 'AI', 'COMMON'];

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CourseDetailResponse } from '@eduhub/api-client';
-import { courseApi } from '../api/clients';
-import { isNotFound } from '../api/errors';
+import { courseApi, isNotFound } from '@eduhub/api-client';
 
 /**
  * 과정 상세와 회차(FR-02)를 불러오는 훅.

@@ -1,8 +1,11 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { courseApi } from '../api/clients';
+import { courseApi } from '@eduhub/api-client';
 import { useCourse } from './useCourse';
 
-jest.mock('../api/clients', () => ({ courseApi: { getCourse: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({
+  ...jest.requireActual('@eduhub/api-client'),
+  courseApi: { getCourse: jest.fn() },
+}));
 const getCourse = courseApi.getCourse as jest.Mock;
 
 const detail = {

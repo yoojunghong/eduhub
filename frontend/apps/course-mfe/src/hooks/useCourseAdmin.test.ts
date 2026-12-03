@@ -1,8 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { courseApi } from '../api/clients';
+import { courseApi } from '@eduhub/api-client';
 import { useCourseAdmin } from './useCourseAdmin';
 
-jest.mock('../api/clients', () => ({
+jest.mock('@eduhub/api-client', () => ({
+  ...jest.requireActual('@eduhub/api-client'),
   courseApi: { getCourse: jest.fn(), updateCourse: jest.fn(), addSession: jest.fn(), closeCourse: jest.fn() },
 }));
 const api = courseApi as unknown as Record<'getCourse' | 'updateCourse' | 'addSession' | 'closeCourse', jest.Mock>;
