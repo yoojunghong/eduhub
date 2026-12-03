@@ -65,6 +65,8 @@ class FrontendServingTest {
       write(root.resolve("shell/assets/app-abc123.js"), "console.log('app');");
       write(root.resolve("mfe/course/remoteEntry.js"), "console.log('remote');");
       write(root.resolve("mfe/course/assets/x-abc.js"), "console.log('x');");
+      write(root.resolve("mfe/enrollment/remoteEntry.js"), "console.log('enroll');");
+      write(root.resolve("mfe/enrollment/assets/y-def.js"), "console.log('y');");
       return root;
     } catch (IOException e) {
       throw new IllegalStateException(e);
@@ -123,6 +125,15 @@ class FrontendServingTest {
         .andExpect(header().string("Cache-Control", "max-age=31536000, public, immutable"));
     mockMvc
         .perform(get("/mfe/course/assets/x-abc.js"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "max-age=31536000, public, immutable"));
+    mockMvc
+        .perform(get("/mfe/enrollment/remoteEntry.js"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-cache"))
+        .andExpect(content().string("console.log('enroll');"));
+    mockMvc
+        .perform(get("/mfe/enrollment/assets/y-def.js"))
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "max-age=31536000, public, immutable"));
   }
@@ -243,7 +254,8 @@ class FrontendServingTest {
   @Test
   @DisplayName("보관 폴더(course.prev, course.broken 등)는 토큰 없이 200이 아니다")
   void archiveFolders_notPublic() throws Exception {
-    for (String dir : new String[] {"course.prev", "course.broken", "course.new"}) {
+    for (String dir :
+        new String[] {"course.prev", "course.broken", "course.new", "enrollment.prev"}) {
       write(WEB_ROOT.resolve("mfe/" + dir + "/remoteEntry.js"), "OLD");
       write(WEB_ROOT.resolve("mfe/" + dir + "/assets/a.js"), "OLD");
       mockMvc.perform(get("/mfe/" + dir + "/remoteEntry.js")).andExpect(status().isUnauthorized());

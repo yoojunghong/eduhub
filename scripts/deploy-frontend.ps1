@@ -52,10 +52,14 @@ try {
 }
 catch { if (Test-Path -LiteralPath $prevOld) { Rename-Retry $prevOld $prev }; throw }   # 현재 버전은 그대로, 보관본 원복
 try { Rename-Retry $new $dest }
-catch {   # 실패하면 이전 버전을 제자리로, 보관본(.prev.old)도 원복
-    if (Test-Path -LiteralPath $prev) { Rename-Retry $prev $dest }
+catch {   # 실패하면 이전 버전을 제자리로, 그게 끝난 뒤에만 보관본(.prev.old)도 원복
+    $err = $_
+    if (Test-Path -LiteralPath $prev) {
+        try { Rename-Retry $prev $dest }
+        catch { throw "복구 실패: $prev 를 $dest 로 직접 옮기세요. 이전 보관본은 $prevOld 에 있습니다 (다음 배포 전에 옮길 것). 원래 오류: $err" }
+    }
     if (Test-Path -LiteralPath $prevOld) { Rename-Retry $prevOld $prev }
-    throw
+    throw $err
 }
 if (Test-Path -LiteralPath $prevOld) { Remove-Item -LiteralPath $prevOld -Recurse -Force }
 Write-Host "배포 완료: $App -> $dest"

@@ -45,8 +45,11 @@ if [[ -d "$DEST" ]] && ! mv "$DEST" "$PREV"; then
   exit 1
 fi
 if ! mv "$NEW" "$DEST"; then
-  # 실패하면 이전 버전을 제자리로, 보관본(.prev.old)도 원복
-  if [[ -d "$PREV" ]]; then mv "$PREV" "$DEST"; fi
+  # 실패하면 이전 버전을 제자리로, 그게 끝난 뒤에만 보관본(.prev.old)도 원복
+  if [[ -d "$PREV" ]] && ! mv "$PREV" "$DEST"; then
+    echo "복구 실패: $PREV 를 $DEST 로 직접 옮기세요. 이전 보관본은 $PREV_OLD 에 있습니다 (다음 배포 전에 옮길 것)" >&2
+    exit 1
+  fi
   if [[ -d "$PREV_OLD" ]]; then mv "$PREV_OLD" "$PREV"; fi
   exit 1
 fi
