@@ -18,6 +18,10 @@ npm workspaces. 화면은 Module Federation으로 나눈 세 앱과 공용 패�
 3. API는 api-client로만: 서버 호출·토큰·401 처리·오류 문구는 `@eduhub/api-client`만 쓴다 (`axios.create`나 `localhost:8080` 직접 사용 금지). `AuthProvider`·로그인 여부는 shell이 갖고 remote에는 prop(슬롯)으로 넘긴다
 4. remote끼리 import 금지: course-mfe와 enrollment-mfe는 서로의 코드를 import하지 않는다. 필요한 연결은 shell이 슬롯(`renderSessionStatus`, `renderSessionAction`)으로 조립한다. shell의 remote 타입은 `apps/shell/src/remotes.d.ts`
 
+## 배포 규칙
+- `@eduhub/api-client`는 버전 구분 없이 singleton으로 공유되며 shell 것이 쓰인다. api-client(생성 코드 포함)가 바뀌면 shell과 remote를 함께 다시 빌드·배포한다
+- remote 주소는 현재 개발용 localhost 고정이다. 배포 주소는 6회차 Step 4에서 정한다
+
 ## 코딩 규칙
 - UI는 MUI 컴포넌트를 쓴다
 - 서버 데이터 조회는 커스텀 훅(`src/hooks/useXxx.ts`)으로 감싼다

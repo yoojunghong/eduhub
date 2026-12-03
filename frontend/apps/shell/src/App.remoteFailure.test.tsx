@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { App } from './App';
 import { routerFuture } from './routerFuture';
 import { AuthProvider } from './auth/AuthContext';
@@ -57,6 +57,7 @@ const renderAt = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]} future={routerFuture}>
       <AuthProvider>
+        <Link to="/courses/3">상세로</Link>
         <App />
       </AuthProvider>
     </MemoryRouter>,
@@ -79,4 +80,14 @@ test('enrollment 슬롯만 실패하면 상세는 보이고 슬롯 자리만 안
   expect(alerts.length).toBeGreaterThan(0);
   alerts.forEach((a) => expect(a).toHaveTextContent('신청 기능을 불러오지 못했습니다'));
   expect(screen.getByRole('heading', { name: '상세 3' })).toBeInTheDocument();
+});
+
+test('remote 하나가 실패해도 다른 주소로 이동하면 그 화면은 정상으로 보인다 (resetKey)', async () => {
+  renderAt('/');
+  expect(await screen.findByRole('alert')).toHaveTextContent('화면을 불러오지 못했습니다');
+
+  fireEvent.click(screen.getByRole('link', { name: '상세로' }));
+
+  expect(await screen.findByRole('heading', { name: '상세 3' })).toBeInTheDocument();
+  expect(screen.queryByText('화면을 불러오지 못했습니다. 새로고침해 주세요.')).not.toBeInTheDocument();
 });
