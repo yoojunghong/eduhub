@@ -11,6 +11,8 @@ import com.example.eduhub.enrollment.domain.DuplicateEnrollmentException;
 import com.example.eduhub.enrollment.domain.EnrollmentRepository;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import com.example.eduhub.enrollment.domain.WaitlistFullException;
+import com.example.eduhub.notification.domain.NotificationRepository;
+import com.example.eduhub.notification.domain.NotificationType;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -43,6 +45,7 @@ class EnrollmentConcurrencyTest {
   @Autowired private CourseRepository courseRepository;
   @Autowired private CourseSessionRepository sessionRepository;
   @Autowired private TransactionTemplate tx;
+  @Autowired private NotificationRepository notificationRepository;
 
   /** 테스트마다 새 과정을 만들어 서로 간섭하지 않게 한다. 회차 id 목록을 돌려준다. */
   private List<Long> createSessions(int... capacities) {
@@ -92,6 +95,30 @@ class EnrollmentConcurrencyTest {
     }
   }
 
+  /** 알림은 커밋 후 비동기로 기록되므로 최대 10초 폴링해 해당 회차들의 알림 종류별 건수를 단언한다. */
+  private void assertNotificationCount(
+      java.util.Collection<Long> sessionIds, NotificationType type, long expected)
+      throws InterruptedException {
+    long deadline = System.currentTimeMillis() + 10_000;
+    long actual = -1;
+    while (System.currentTimeMillis() < deadline) {
+      java.util.Set<Long> ids =
+          enrollmentRepository.findAll().stream()
+              .filter(e -> sessionIds.contains(e.getSession().getId()))
+              .map(e -> e.getId())
+              .collect(java.util.stream.Collectors.toSet());
+      actual =
+          notificationRepository.findAll().stream()
+              .filter(n -> n.getType() == type && ids.contains(n.getEnrollmentId()))
+              .count();
+      if (actual == expected) {
+        break;
+      }
+      Thread.sleep(50);
+    }
+    assertThat(actual).as("%s 알림 수", type).isEqualTo(expected);
+  }
+
   @Test
   @DisplayName("정원 10 회차에 서로 다른 100명이 동시에 신청해도 확정 10, 대기 5, WAITLIST_FULL 85")
   void hundredEmployees_capacityTen_confirmedTen() throws Exception {
@@ -110,6 +137,7 @@ class EnrollmentConcurrencyTest {
         .isEqualTo(10);
     assertThat(enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.WAITING))
         .isEqualTo(5);
+    assertNotificationCount(List.of(sessionId), NotificationType.ENROLLMENT_CONFIRMED, 10);
   }
 
   @Test
@@ -128,6 +156,7 @@ class EnrollmentConcurrencyTest {
         enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.CONFIRMED)
             + enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.WAITING);
     assertThat(active).isEqualTo(1);
+    assertNotificationCount(List.of(sessionId), NotificationType.ENROLLMENT_CONFIRMED, 1);
   }
 
   @Test
@@ -149,5 +178,6 @@ class EnrollmentConcurrencyTest {
           enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.CONFIRMED);
     }
     assertThat(active).isEqualTo(1);
+    assertNotificationCount(sessionIds, NotificationType.ENROLLMENT_CONFIRMED, 1);
   }
 }

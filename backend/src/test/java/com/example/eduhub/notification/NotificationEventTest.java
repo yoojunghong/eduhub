@@ -3,8 +3,9 @@ package com.example.eduhub.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import com.example.eduhub.course.domain.Course;
@@ -24,23 +25,28 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * FR-09: 확정·승급 알림. AFTER_COMMIT 리스너는 커밋돼야 실행되므로 이 클래스와 메서드에는 @Transactional을 쓰지 않는다. 리스너는 커밋한 스레드에서
- * 동기 실행되어 대기 없이 바로 확인할 수 있다.
+ * FR-09: 확정·승급 알림. AFTER_COMMIT 리스너는 커밋돼야 실행되므로 이 클래스와 메서드에는 @Transactional을 쓰지 않는다. 리스너는 @Async로
+ * 별도 스레드에서 실행되므로 "있음"은 제한 시간(5초) 폴링, "없음"은 잠시 기다린 뒤 확인한다.
  */
 @SpringBootTest
 @AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.EMBEDDED)
 @ActiveProfiles("test")
+@ExtendWith(OutputCaptureExtension.class)
 class NotificationEventTest {
 
   private static final String TITLE = "알림 테스트 과정";
@@ -62,6 +68,35 @@ class NotificationEventTest {
     enrollmentRepository.deleteAll();
     sessionRepository.deleteAll();
     courseRepository.deleteAll();
+  }
+
+  /** 조건이 참이 될 때까지 최대 5초 폴링한다. */
+  private static void awaitTrue(String what, BooleanSupplier condition) {
+    long deadline = System.currentTimeMillis() + 5_000;
+    while (!condition.getAsBoolean()) {
+      if (System.currentTimeMillis() > deadline) {
+        throw new AssertionError("5초 안에 만족하지 않음: " + what);
+      }
+      try {
+        Thread.sleep(50);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new AssertionError(e);
+      }
+    }
+  }
+
+  private void awaitNotificationCount(long expected) {
+    awaitTrue("알림 " + expected + "건", () -> notificationRepository.count() == expected);
+  }
+
+  /** "없음" 확인 전에 비동기 처리가 끝날 시간을 준다. */
+  private static void settle() {
+    try {
+      Thread.sleep(700);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private Long createSession(LocalDate start, int capacity) {
@@ -90,6 +125,7 @@ class NotificationEventTest {
 
     EnrollmentResponse response = enrollmentService.enroll(sessionId, 1001L);
 
+    awaitNotificationCount(1);
     List<Notification> all = notificationRepository.findAll();
     assertThat(all).hasSize(1);
     Notification n = all.get(0);
@@ -105,11 +141,13 @@ class NotificationEventTest {
     Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
     enrollmentService.enroll(sessionId, 1L);
     enrollmentService.enroll(sessionId, 4L);
+    awaitNotificationCount(2);
     notificationRepository.deleteAll();
 
     EnrollmentResponse waiting = enrollmentService.enroll(sessionId, 3L);
 
     assertThat(waiting.status()).isEqualTo("WAITING");
+    settle();
     assertThat(notificationRepository.count()).isZero();
   }
 
@@ -120,10 +158,12 @@ class NotificationEventTest {
     Long confirmedId = enrollmentService.enroll(sessionId, 1L).id();
     enrollmentService.enroll(sessionId, 4L);
     Long waitingId = enrollmentService.enroll(sessionId, 2L).id();
+    awaitNotificationCount(2);
     notificationRepository.deleteAll();
 
     enrollmentService.cancel(confirmedId, 1L);
 
+    awaitNotificationCount(1);
     List<Notification> all = notificationRepository.findAll();
     assertThat(all).hasSize(1);
     Notification n = all.get(0);
@@ -144,6 +184,7 @@ class NotificationEventTest {
 
     enrollmentService.cancel(confirmedId, 1L);
 
+    settle();
     assertThat(notificationRepository.count()).isZero();
   }
 
@@ -160,13 +201,13 @@ class NotificationEventTest {
         .isInstanceOf(IllegalStateException.class);
 
     assertThat(enrollmentRepository.count()).isZero();
-    verify(notificationService, never()).record(any());
+    verify(notificationService, after(700).never()).record(any());
     assertThat(notificationRepository.count()).isZero();
   }
 
   @Test
-  @DisplayName("6. 알림 저장이 실패해도 신청은 정상 완료된다")
-  void notificationFailure_doesNotAffectEnrollment() {
+  @DisplayName("6. 알림 저장이 실패해도 신청은 정상 완료된다 (경고 로그에 예외 메시지 없음)")
+  void notificationFailure_doesNotAffectEnrollment(CapturedOutput output) {
     Long sessionId = createSession(LocalDate.now(clock).plusDays(10), 2);
     doThrow(new IllegalStateException("저장 실패")).when(notificationService).record(any());
 
@@ -174,6 +215,9 @@ class NotificationEventTest {
 
     assertThat(response.status()).isEqualTo("CONFIRMED");
     assertThat(enrollmentRepository.findById(response.id())).isPresent();
+    verify(notificationService, timeout(5000)).record(any());
+    awaitTrue("경고 로그", () -> output.getAll().contains("notification failed: enrollmentId="));
+    assertThat(output.getAll()).doesNotContain("저장 실패");
     assertThat(notificationRepository.count()).isZero();
   }
 }

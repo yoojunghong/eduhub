@@ -12,6 +12,8 @@ import com.example.eduhub.enrollment.domain.Enrollment;
 import com.example.eduhub.enrollment.domain.EnrollmentRepository;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import com.example.eduhub.enrollment.domain.WaitlistFullException;
+import com.example.eduhub.notification.domain.NotificationRepository;
+import com.example.eduhub.notification.domain.NotificationType;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -55,6 +57,7 @@ class EnrollmentWaitlistConcurrencyTest {
   @Autowired private CourseRepository courseRepository;
   @Autowired private CourseSessionRepository sessionRepository;
   @Autowired private TransactionTemplate tx;
+  @Autowired private NotificationRepository notificationRepository;
 
   private Long createSession(int capacity) {
     return tx.execute(status -> {
@@ -115,6 +118,30 @@ class EnrollmentWaitlistConcurrencyTest {
     return enrollmentRepository.findById(enrollmentId).map(Enrollment::getStatus).orElseThrow();
   }
 
+  /** 알림은 커밋 후 비동기로 기록되므로 최대 10초 폴링해 해당 회차들의 알림 종류별 건수를 단언한다. */
+  private void assertNotificationCount(
+      java.util.Collection<Long> sessionIds, NotificationType type, long expected)
+      throws InterruptedException {
+    long deadline = System.currentTimeMillis() + 10_000;
+    long actual = -1;
+    while (System.currentTimeMillis() < deadline) {
+      java.util.Set<Long> ids =
+          enrollmentRepository.findAll().stream()
+              .filter(e -> sessionIds.contains(e.getSession().getId()))
+              .map(e -> e.getId())
+              .collect(java.util.stream.Collectors.toSet());
+      actual =
+          notificationRepository.findAll().stream()
+              .filter(n -> n.getType() == type && ids.contains(n.getEnrollmentId()))
+              .count();
+      if (actual == expected) {
+        break;
+      }
+      Thread.sleep(50);
+    }
+    assertThat(actual).as("%s 알림 수", type).isEqualTo(expected);
+  }
+
   @Test
   @DisplayName("정원 10, 서로 다른 30명 동시 신청: 확정 10, 대기 5(순번 1~5 중복 없음), WAITLIST_FULL 15")
   void thirtyEmployees_confirmedTen_waitingFiveWithDistinctNumbers() throws Exception {
@@ -135,6 +162,7 @@ class EnrollmentWaitlistConcurrencyTest {
     assertThat(responses).hasSize(15);
     assertThat(count(sessionId, EnrollmentStatus.CONFIRMED)).isEqualTo(10);
     assertThat(count(sessionId, EnrollmentStatus.WAITING)).isEqualTo(5);
+    assertNotificationCount(List.of(sessionId), NotificationType.ENROLLMENT_CONFIRMED, 10);
 
     List<EnrollmentResponse> waiting =
         responses.stream().filter(r -> "WAITING".equals(r.status())).toList();
@@ -168,6 +196,9 @@ class EnrollmentWaitlistConcurrencyTest {
     assertThat(count(sessionId, EnrollmentStatus.CONFIRMED)).isEqualTo(8);
     assertThat(count(sessionId, EnrollmentStatus.WAITING)).isZero();
     assertThat(count(sessionId, EnrollmentStatus.CANCELED)).isEqualTo(5);
+    // 확정 알림 = 최초 확정 10건(취소된 5건 포함), 승급 알림 = 승급 3건
+    assertNotificationCount(List.of(sessionId), NotificationType.ENROLLMENT_CONFIRMED, 10);
+    assertNotificationCount(List.of(sessionId), NotificationType.WAITLIST_PROMOTED, 3);
     for (EnrollmentResponse w : waiters) {
       assertThat(statusOf(w.id())).isEqualTo(EnrollmentStatus.CONFIRMED);
     }
@@ -201,6 +232,9 @@ class EnrollmentWaitlistConcurrencyTest {
     assertThat(statusOf(canceling.id())).isEqualTo(EnrollmentStatus.CANCELED);
     assertThat(statusOf(w.id())).isEqualTo(EnrollmentStatus.CONFIRMED);
     assertThat(count(sessionId, EnrollmentStatus.CONFIRMED)).isEqualTo(10);
+    // 확정 알림 = 최초 확정 10건, 승급 알림 = 승급 1건
+    assertNotificationCount(List.of(sessionId), NotificationType.ENROLLMENT_CONFIRMED, 10);
+    assertNotificationCount(List.of(sessionId), NotificationType.WAITLIST_PROMOTED, 1);
 
     // 순서와 무관한 조건: 신청 10명이 모두 취소보다 먼저면 W 포함 상한 5라 4명만 대기(최종 4),
     // 취소가 먼저면 W가 이미 승급되어 5명이 대기(최종 5)

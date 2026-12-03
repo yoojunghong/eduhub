@@ -196,6 +196,14 @@ class MyEnrollmentApiTest {
     for (int i = 0; i < 5; i++) {
       enrollmentService.enroll(newSession(10, today().plusDays(30)).getId(), a);
     }
+    // 알림은 커밋 후 비동기로 INSERT되므로 끝날 때까지 기다린 뒤 SQL 수를 센다
+    long deadline = System.currentTimeMillis() + 5_000;
+    while (System.currentTimeMillis() < deadline
+        && jdbcTemplate.queryForObject(
+                "select count(*) from notification where employee_id = ?", Long.class, a)
+            < 5) {
+      Thread.sleep(50);
+    }
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     statistics.setStatisticsEnabled(true);
     statistics.clear();
