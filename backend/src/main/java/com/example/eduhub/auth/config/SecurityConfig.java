@@ -1,6 +1,7 @@
 package com.example.eduhub.auth.config;
 
 import com.example.eduhub.common.api.ErrorResponse;
+import com.example.eduhub.web.FrontendPaths;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -54,7 +55,10 @@ public class SecurityConfig {
         .formLogin(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
+            // 화면 경로 허용 목록(GET만). 목록에 없는 /api 밖 경로는 anyRequest 규칙으로 인증이 필요하다
+            auth.requestMatchers(HttpMethod.GET, FrontendPaths.PUBLIC_GET)
+                .permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/courses/**")
                 .permitAll()
