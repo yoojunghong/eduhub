@@ -198,12 +198,17 @@ class MyEnrollmentApiTest {
     }
     // 알림은 커밋 후 비동기로 INSERT되므로 끝날 때까지 기다린 뒤 SQL 수를 센다
     long deadline = System.currentTimeMillis() + 5_000;
-    while (System.currentTimeMillis() < deadline
-        && jdbcTemplate.queryForObject(
-                "select count(*) from notification where employee_id = ?", Long.class, a)
-            < 5) {
+    long notified = 0;
+    while (System.currentTimeMillis() < deadline) {
+      notified =
+          jdbcTemplate.queryForObject(
+              "select count(*) from notification where employee_id = ?", Long.class, a);
+      if (notified >= 5) {
+        break;
+      }
       Thread.sleep(50);
     }
+    assertThat(notified).as("확정 알림 수").isEqualTo(5);
     Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     statistics.setStatisticsEnabled(true);
     statistics.clear();
