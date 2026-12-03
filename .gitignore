@@ -46,3 +46,6 @@ ehthumbs.db
 # 개인 설정과 세션 워크트리는 커밋하지 않는다 (팀 설정 .claude/settings.json 은 커밋)
 .claude/settings.local.json
 .claude/worktrees/
+
+# 배포된 화면 파일은 저장소에 넣지 않는다
+run/

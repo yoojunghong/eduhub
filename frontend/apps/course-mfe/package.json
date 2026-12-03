@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:deploy": "tsc && vite build --mode deploy",
     "test": "jest",
     "typecheck": "tsc"
   },

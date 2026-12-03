@@ -20,7 +20,7 @@ npm workspaces. 화면은 Module Federation으로 나눈 세 앱과 공용 패�
 
 ## 배포 규칙
 - `@eduhub/api-client`는 버전 구분 없이 singleton으로 공유되며 shell 것이 쓰인다. api-client(생성 코드 포함)가 바뀌면 shell과 remote를 함께 다시 빌드·배포한다
-- remote 주소는 현재 개발용 localhost 고정이다. 배포 주소는 6회차 Step 4에서 정한다
+- 배포용 빌드는 `npm run build:deploy`만 쓴다 (`--mode deploy`: shell은 remote를 같은 origin의 `/mfe/course/`·`/mfe/enrollment/`에서 받고, remote는 `base`가 `/mfe/<앱>/`). `npm run build` 결과는 개발용 localhost:3001·3002 주소가 들어 있어 배포에 쓰지 않는다. 배포는 `scripts/deploy-frontend.ps1`·`.sh`
 
 ## 코딩 규칙
 - UI는 MUI 컴포넌트를 쓴다

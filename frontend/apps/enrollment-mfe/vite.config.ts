@@ -19,7 +19,9 @@ const proxy = {
   '/api': 'http://localhost:8080',
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // build:deploy(--mode deploy)면 /mfe/enrollment/ 아래에서 서비스된다
+  base: mode === 'deploy' ? '/mfe/enrollment/' : '/',
   plugins: [
     react(),
     federation({
@@ -37,4 +39,4 @@ export default defineConfig({
   build: { target: 'esnext' },
   server: { port: 3002, strictPort: true, proxy },
   preview: { port: 3002, strictPort: true, proxy },
-});
+}));

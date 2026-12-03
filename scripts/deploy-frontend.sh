@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# scripts/deploy-frontend.sh - deploy-frontend.ps1과 같은 동작 (macOS·Linux)
+# 사용: deploy-frontend.sh <shell|course-mfe|enrollment-mfe> [빌드 폴더] [--rollback]
+#       WEB_ROOT 환경 변수로 화면 폴더 지정 (기본: 프로젝트 루트의 run/web)
+set -euo pipefail
+APP="${1:?앱 이름 (shell|course-mfe|enrollment-mfe)}"; SRC=""; ROLLBACK=false
+for arg in "${@:2}"; do
+  if [[ "$arg" == "--rollback" ]]; then ROLLBACK=true; else SRC="$arg"; fi
+done
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${WEB_ROOT:-$HERE/../run/web}"
+case "$APP" in
+  shell) TARGET=shell; ENTRY=index.html ;;
+  course-mfe) TARGET=mfe/course; ENTRY=remoteEntry.js ;;
+  enrollment-mfe) TARGET=mfe/enrollment; ENTRY=remoteEntry.js ;;
+  *) echo "알 수 없는 앱: $APP" >&2; exit 1 ;;
+esac
+DEST="$ROOT/$TARGET"; PREV="$DEST.prev"; NEW="$DEST.new"; BROKEN="$DEST.broken"
+
+if $ROLLBACK; then
+  [[ -d "$PREV" ]] || { echo "되돌릴 이전 버전이 없습니다: $PREV" >&2; exit 1; }
+  rm -rf "$BROKEN"
+  if [[ -d "$DEST" ]]; then mv "$DEST" "$BROKEN"; fi
+  mv "$PREV" "$DEST"
+  echo "롤백 완료: $APP <- 이전 버전 ($DEST). 문제가 된 버전은 $BROKEN"
+  exit 0
+fi
+
+SRC="${SRC:-$HERE/../frontend/apps/$APP/dist}"
+[[ -f "$SRC/$ENTRY" ]] || { echo "빌드 결과가 없습니다: $SRC/$ENTRY (npm run build:deploy 먼저)" >&2; exit 1; }
+
+# 1) 새 버전을 옆 폴더(.new)에 모두 복사
+rm -rf "$NEW"; mkdir -p "$(dirname "$DEST")"; cp -r "$SRC" "$NEW"
+# 2) 이름만 바꿔 교체: 현재 -> .prev, .new -> 현재
+rm -rf "$PREV"
+if [[ -d "$DEST" ]]; then mv "$DEST" "$PREV"; fi
+if ! mv "$NEW" "$DEST"; then
+  if [[ -d "$PREV" ]]; then mv "$PREV" "$DEST"; fi   # 실패하면 이전 버전을 제자리로
+  exit 1
+fi
+echo "배포 완료: $APP -> $DEST"
