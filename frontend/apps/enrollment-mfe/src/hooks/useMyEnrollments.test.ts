@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { enrollmentApi } from '../../api/clients';
+import { enrollmentApi } from '@eduhub/api-client';
 import { useMyEnrollments } from './useMyEnrollments';
 
-jest.mock('../../api/clients', () => ({ enrollmentApi: { myEnrollments: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({ ...jest.requireActual('@eduhub/api-client'), enrollmentApi: { myEnrollments: jest.fn() } }));
 const myEnrollments = enrollmentApi.myEnrollments as jest.Mock;
 
 beforeEach(() => {

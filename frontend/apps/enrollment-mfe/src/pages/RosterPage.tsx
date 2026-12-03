@@ -15,9 +15,9 @@ import {
   Typography,
 } from '@mui/material';
 import type { CompletionRequestOutcomeEnum, RosterEntry } from '@eduhub/api-client';
-import { apiServerMessage } from '../api/apiError';
-import { useRoster } from './hooks/useRoster';
-import { useCompletion } from './hooks/useCompletion';
+import { apiServerMessage } from '@eduhub/api-client';
+import { useRoster } from '../hooks/useRoster';
+import { useCompletion } from '../hooks/useCompletion';
 
 const FAILURE_REASONS: Record<string, string> = {
   NOT_ENROLLED: '이 회차 신청 내역 없음',

@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { adminSessionApi } from '../../api/clients';
+import { adminSessionApi } from '@eduhub/api-client';
 import { useCompletion } from './useCompletion';
 
-jest.mock('../../api/clients', () => ({ adminSessionApi: { complete: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({ ...jest.requireActual('@eduhub/api-client'), adminSessionApi: { complete: jest.fn() } }));
 const complete = adminSessionApi.complete as jest.Mock;
 
 beforeEach(() => complete.mockReset());

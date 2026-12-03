@@ -24,9 +24,9 @@ import type {
   MyEnrollmentResponse,
   MyEnrollmentsStatusEnum,
 } from "@eduhub/api-client";
-import { apiServerMessage } from "../api/apiError";
-import { useMyEnrollments } from "./hooks/useMyEnrollments";
-import { useCancelEnrollment } from "./hooks/useCancelEnrollment";
+import { apiServerMessage } from '@eduhub/api-client';
+import { useMyEnrollments } from "../hooks/useMyEnrollments";
+import { useCancelEnrollment } from "../hooks/useCancelEnrollment";
 
 const FILTERS: { value: MyEnrollmentsStatusEnum | "ALL"; label: string }[] = [
   { value: "ALL", label: "전체" },

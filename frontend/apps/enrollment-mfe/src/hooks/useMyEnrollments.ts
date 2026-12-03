@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MyEnrollmentResponse, MyEnrollmentsStatusEnum } from '@eduhub/api-client';
-import { enrollmentApi } from '../../api/clients';
+import { enrollmentApi } from '@eduhub/api-client';
 
 /** 내 신청 내역(FR-07) 훅. status가 없으면 전체. reload()로 같은 조건으로 다시 조회한다. */
 export function useMyEnrollments(status?: MyEnrollmentsStatusEnum) {

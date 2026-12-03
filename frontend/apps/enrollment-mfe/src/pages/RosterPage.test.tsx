@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { routerFuture } from '../routerFuture';
 import { RosterPage } from './RosterPage';
-import { adminSessionApi } from '../api/clients';
+import { adminSessionApi } from '@eduhub/api-client';
 
-jest.mock('../api/clients', () => ({ adminSessionApi: { roster: jest.fn(), complete: jest.fn() } }));
+jest.mock('@eduhub/api-client', () => ({ ...jest.requireActual('@eduhub/api-client'), adminSessionApi: { roster: jest.fn(), complete: jest.fn() } }));
 const roster = adminSessionApi.roster as jest.Mock;
 const complete = adminSessionApi.complete as jest.Mock;
 
