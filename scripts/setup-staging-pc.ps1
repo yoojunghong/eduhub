@@ -66,8 +66,11 @@ $configDir = Join-Path $backend 'config'
 foreach ($d in @($backend, "$backend\releases", "$backend\logs", $configDir, $web, $runnerDir, $adminDir)) {
     New-Item -ItemType Directory -Force -Path $d | Out-Null
 }
+# <Root> 전체를 C:\의 기본 권한(Authenticated Users 수정 가능)에서 끊는다: 관리자·SYSTEM만 (러너 계정은 7단계에서 추가)
+# 그렇지 않으면 다른 로컬 사용자가 jar·러너 실행 파일을 바꿔 러너 계정 권한(비밀 파일 읽기)을 얻을 수 있다
+Invoke-Icacls $Root /inheritance:r /grant:r "${adminsSid}:(OI)(CI)F" "${systemSid}:(OI)(CI)F"
 Invoke-Icacls $adminDir /inheritance:r /grant:r "${adminsSid}:(OI)(CI)F" "${systemSid}:(OI)(CI)F"
-Write-Host "  $Root"
+Write-Host "  $Root (관리자·SYSTEM만)"
 
 # 2) 비밀 값 (있으면 그대로 다시 쓴다)
 Write-Step '2/9 비밀 값 (화면에 출력하지 않음)'
@@ -163,7 +166,10 @@ Write-Host '  썼음 (내용은 출력하지 않음)'
 # 7) 러너 계정 쓰기 권한 (admin·config는 상속을 끊어 따로 정함)
 Write-Step "7/9 $Root 쓰기 권한 → $RunnerUser"
 Invoke-Icacls $Root /grant "${runnerAccount}:(OI)(CI)M"
-Write-Host '  완료'
+# 확인: 하위 어디에도 Authenticated Users / Everyone / Users 권한이 남아 있으면 중단
+$leak = & icacls $Root /T /C 2>$null | Select-String -Pattern 'Authenticated Users|Everyone|BUILTIN\\Users|NT AUTHORITY\\INTERACTIVE'
+if ($leak) { $leak | Select-Object -First 5 | ForEach-Object { Write-Host "  $_" }; throw "$Root 아래에 일반 사용자 권한이 남아 있습니다." }
+Write-Host '  완료 (관리자·SYSTEM·러너 계정만)'
 
 # 8) GitHub Actions 러너
 Write-Step '8/9 GitHub Actions 러너'
@@ -207,6 +213,7 @@ Get-Service 'actions.runner.*' -ErrorAction SilentlyContinue | Select-Object Nam
 # 9) 백엔드 작업
 Write-Step '9/9 작업 스케줄러 EduHubBackend'
 & (Join-Path $PSScriptRoot 'register-backend-task.ps1') -Root $backend -User $runnerAccount -Password $runnerPw -JavaExe $java.Source
+# (러너 계정의 작업 시작·중지 권한은 register-backend-task.ps1이 등록할 때 넣는다)
 
 Write-Host ''
 Write-Host '완료. 다음: GitHub Actions → Runner Check → Run workflow' -ForegroundColor Green
