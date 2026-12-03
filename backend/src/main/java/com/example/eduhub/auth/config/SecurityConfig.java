@@ -21,6 +21,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
@@ -54,7 +55,12 @@ public class SecurityConfig {
         .formLogin(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
+            // 화면(정적 파일·SPA 경로)은 공개. /api/ 로 시작하지 않는 요청만 해당하며, API 규칙은 아래에서 그대로 적용
+            auth.requestMatchers(
+                    new NegatedRequestMatcher(
+                        PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
+                .permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/courses/**")
                 .permitAll()

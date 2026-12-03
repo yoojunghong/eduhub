@@ -38,6 +38,11 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// 화면은 jar 안이 아니라 jar 밖 run/web 에서 서비스한다
+tasks.processResources {
+    exclude("static/**", "public/**")
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
 }

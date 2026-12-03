@@ -17,6 +17,8 @@ spring:
         max-page-size: 50
 
 eduhub:
+  # jar 밖 화면 폴더. 기본값은 backend 폴더에서 실행할 때 프로젝트 루트의 run/web. 빈 값이면 화면 서비스를 끈다
+  web-root: ${EDUHUB_WEB_ROOT:../run/web}
   jwt:
     # 값은 환경 변수로만 (32바이트 이상). 파일에 쓰지 않는다
     secret: ${EDUHUB_JWT_SECRET}
