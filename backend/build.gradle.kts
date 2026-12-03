@@ -3,6 +3,7 @@ plugins {
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.11.0"
+    jacoco
 }
 
 group = "com.example"
@@ -45,6 +46,33 @@ tasks.processResources {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// NFR-05: 서비스 클래스 줄 커버리지 70% 검증 (리포트는 test 뒤에 자동 생성)
+tasks.test {
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    violationRules {
+        rule {
+            element = "CLASS"
+            includes = listOf("com.example.eduhub.*Service")
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
 }
 
 // NFR-05: 포맷 검사. ./gradlew spotlessApply 로 정리, spotlessCheck 로 검사 (check 에 포함)
