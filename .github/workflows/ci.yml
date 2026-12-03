@@ -1,0 +1,59 @@
+# CI: PR과 main push마다 백엔드(포맷·테스트·서비스 커버리지 70%)와 프론트엔드(타입 검사·테스트·빌드)를 검사한다.
+# 잡 이름 backend, frontend 가 main 브랜치 보호(Ruleset)의 필수 체크 이름이므로 바꾸지 않는다.
+# 시크릿은 쓰지 않는다. 테스트 DB는 내장 PostgreSQL이라 Docker 설정이 필요 없다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 포맷, 테스트, 커버리지 검증
+        run: ./gradlew spotlessCheck test jacocoTestCoverageVerification
+      - name: 리포트 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-reports
+          path: |
+            backend/build/reports/tests
+            backend/build/reports/jacoco
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
