@@ -215,6 +215,43 @@ class FrontendServingTest {
   }
 
   @Test
+  @DisplayName("크기·수정 시각이 같고 내용만 다른 파일로 교체하면 이전 ETag의 If-None-Match는 200")
+  void etag_isContentHash() throws Exception {
+    Path file = WEB_ROOT.resolve("mfe/course/remoteEntry.js");
+    String original = Files.readString(file);
+    java.nio.file.attribute.FileTime time = Files.getLastModifiedTime(file);
+    try {
+      String etag =
+          mockMvc
+              .perform(get("/mfe/course/remoteEntry.js"))
+              .andReturn()
+              .getResponse()
+              .getHeader("ETag");
+      String changed = "X".repeat(original.length());
+      Files.writeString(file, changed, StandardCharsets.UTF_8);
+      Files.setLastModifiedTime(file, time);
+      mockMvc
+          .perform(get("/mfe/course/remoteEntry.js").header("If-None-Match", etag))
+          .andExpect(status().isOk())
+          .andExpect(content().string(changed));
+    } finally {
+      Files.writeString(file, original, StandardCharsets.UTF_8);
+      Files.setLastModifiedTime(file, time);
+    }
+  }
+
+  @Test
+  @DisplayName("보관 폴더(course.prev, course.broken 등)는 토큰 없이 200이 아니다")
+  void archiveFolders_notPublic() throws Exception {
+    for (String dir : new String[] {"course.prev", "course.broken", "course.new"}) {
+      write(WEB_ROOT.resolve("mfe/" + dir + "/remoteEntry.js"), "OLD");
+      write(WEB_ROOT.resolve("mfe/" + dir + "/assets/a.js"), "OLD");
+      mockMvc.perform(get("/mfe/" + dir + "/remoteEntry.js")).andExpect(status().isUnauthorized());
+      mockMvc.perform(get("/mfe/" + dir + "/assets/a.js")).andExpect(status().isUnauthorized());
+    }
+  }
+
+  @Test
   @DisplayName("화면 경로는 HEAD도 토큰 없이 200, API는 HEAD도 401")
   void head_publicForFrontendOnly() throws Exception {
     mockMvc

@@ -20,8 +20,12 @@ DEST="$ROOT/$TARGET"; PREV="$DEST.prev"; NEW="$DEST.new"; BROKEN="$DEST.broken"
 if $ROLLBACK; then
   [[ -d "$PREV" ]] || { echo "되돌릴 이전 버전이 없습니다: $PREV" >&2; exit 1; }
   rm -rf "$BROKEN"
-  if [[ -d "$DEST" ]]; then mv "$DEST" "$BROKEN"; fi
-  mv "$PREV" "$DEST"
+  MOVED=false
+  if [[ -d "$DEST" ]]; then mv "$DEST" "$BROKEN"; MOVED=true; fi
+  if ! mv "$PREV" "$DEST"; then
+    if $MOVED && [[ -d "$BROKEN" ]]; then mv "$BROKEN" "$DEST"; fi   # 실패하면 현재 버전을 제자리로
+    exit 1
+  fi
   echo "롤백 완료: $APP <- 이전 버전 ($DEST). 문제가 된 버전은 $BROKEN"
   exit 0
 fi
@@ -41,7 +45,9 @@ if [[ -d "$DEST" ]] && ! mv "$DEST" "$PREV"; then
   exit 1
 fi
 if ! mv "$NEW" "$DEST"; then
-  if [[ -d "$PREV" ]]; then mv "$PREV" "$DEST"; fi   # 실패하면 이전 버전을 제자리로
+  # 실패하면 이전 버전을 제자리로, 보관본(.prev.old)도 원복
+  if [[ -d "$PREV" ]]; then mv "$PREV" "$DEST"; fi
+  if [[ -d "$PREV_OLD" ]]; then mv "$PREV_OLD" "$PREV"; fi
   exit 1
 fi
 rm -rf "$PREV_OLD"

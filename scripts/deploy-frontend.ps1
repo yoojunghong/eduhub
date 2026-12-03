@@ -26,8 +26,10 @@ function Rename-Retry([string]$Path, [string]$NewPath) {
 if ($Rollback) {
     if (-not (Test-Path -LiteralPath $prev)) { throw "되돌릴 이전 버전이 없습니다: $prev" }
     if (Test-Path -LiteralPath $broken) { Remove-Item -LiteralPath $broken -Recurse -Force }
-    if (Test-Path -LiteralPath $dest) { Rename-Retry $dest $broken }
-    Rename-Retry $prev $dest
+    $moved = $false
+    if (Test-Path -LiteralPath $dest) { Rename-Retry $dest $broken; $moved = $true }
+    try { Rename-Retry $prev $dest }
+    catch { if ($moved -and (Test-Path -LiteralPath $broken)) { Rename-Retry $broken $dest }; throw }   # 실패하면 현재 버전을 제자리로
     Write-Host "롤백 완료: $App <- 이전 버전 ($dest). 문제가 된 버전은 $broken"
     exit 0
 }
@@ -50,6 +52,10 @@ try {
 }
 catch { if (Test-Path -LiteralPath $prevOld) { Rename-Retry $prevOld $prev }; throw }   # 현재 버전은 그대로, 보관본 원복
 try { Rename-Retry $new $dest }
-catch { if (Test-Path -LiteralPath $prev) { Rename-Retry $prev $dest }; throw }   # 실패하면 이전 버전을 제자리로
+catch {   # 실패하면 이전 버전을 제자리로, 보관본(.prev.old)도 원복
+    if (Test-Path -LiteralPath $prev) { Rename-Retry $prev $dest }
+    if (Test-Path -LiteralPath $prevOld) { Rename-Retry $prevOld $prev }
+    throw
+}
 if (Test-Path -LiteralPath $prevOld) { Remove-Item -LiteralPath $prevOld -Recurse -Force }
 Write-Host "배포 완료: $App -> $dest"
