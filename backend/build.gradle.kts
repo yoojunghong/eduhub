@@ -21,17 +21,26 @@ repositories {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.10.0")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.security:spring-security-test")
     // Docker 없이 테스트용 PostgreSQL 16을 띄운다 (Testcontainers 대신)
     testImplementation("io.zonky.test:embedded-database-spring-test:2.8.0")
     testImplementation("io.zonky.test:embedded-postgres:2.2.2")
     testImplementation(enforcedPlatform("io.zonky.test.postgres:embedded-postgres-binaries-bom:16.15.0"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// 화면은 jar 안이 아니라 jar 밖 run/web 에서 서비스한다
+tasks.processResources {
+    exclude("static/**", "public/**")
 }
 
 tasks.withType<Test> {
