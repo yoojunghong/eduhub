@@ -34,18 +34,36 @@ if ($Password) { $cred = New-Object System.Management.Automation.PSCredential($U
 else { $cred = Get-Credential -UserName $User -Message "작업을 실행할 계정($User)의 비밀번호" }
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
     -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
-# 실행 계정(러너, 비관리자)이 배포 때 이 작업을 멈추고 켤 수 있게 작업 보안 설명자에 읽기·실행 권한을 더한다
-# (-Force 재등록하면 보안 설명자가 초기화되므로 등록할 때마다 다시 넣는다)
 $userSid = (New-Object Security.Principal.NTAccount $cred.UserName).Translate([Security.Principal.SecurityIdentifier]).Value
+
+# 'Password' 로그온 작업은 실행 계정에 '일괄 작업으로 로그온'(SeBatchLogonRight)이 있어야 한다.
+# 없으면 작업이 한 번도 실행되지 않는다 (이벤트 101/104, 오류 0x80070569, 마지막 결과 0x41303). 등록이 자동으로 주지 않으므로 직접 준다
+$inf = Join-Path $env:TEMP "eduhub-rights-$PID.inf"; $db = Join-Path $env:TEMP "eduhub-rights-$PID.sdb"
+try {
+    secedit /export /cfg $inf /areas USER_RIGHTS | Out-Null
+    $line = Select-String -Path $inf -Pattern '^SeBatchLogonRight\s*=' | Select-Object -First 1
+    $current = if ($line) { ($line.Line -split '=', 2)[1].Trim() } else { '' }
+    if ($current -notmatch [regex]::Escape("*$userSid")) {
+        $value = if ($current) { "$current,*$userSid" } else { "*$userSid" }
+        Set-Content -Path $inf -Encoding Unicode -Value "[Unicode]`r`nUnicode=yes`r`n[Version]`r`nsignature=`"`$CHICAGO`$`"`r`nRevision=1`r`n[Privilege Rights]`r`nSeBatchLogonRight = $value"
+        secedit /configure /db $db /cfg $inf /areas USER_RIGHTS | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "secedit로 '일괄 작업으로 로그온' 권한을 주지 못했습니다 (exit $LASTEXITCODE)" }
+        Write-Host "$($cred.UserName)에 '일괄 작업으로 로그온' 권한을 주었습니다"
+    }
+} finally { Remove-Item $inf, $db, ($db -replace '\.sdb$', '.jfm') -ErrorAction SilentlyContinue }
+
+# 실행 계정(러너, 비관리자)이 배포 때 이 작업을 멈추고 켤 수 있게 작업 보안 설명자에 읽기·실행 권한을 준다.
+# GRGX로 쓰면 FR(읽기)만 남아 시작이 거부되므로 FRFX로 쓴다. 기존 ACE는 바꿔 끼운다
+# (-Force 재등록하면 보안 설명자가 초기화되므로 등록할 때마다 다시 넣는다)
 $sched = New-Object -ComObject Schedule.Service; $sched.Connect()
 $taskObj = $sched.GetFolder('\').GetTask($TaskName)
-$sddl = $taskObj.GetSecurityDescriptor(4)   # DACL만
-if ($sddl -notmatch [regex]::Escape(";;;$userSid)")) { $taskObj.SetSecurityDescriptor($sddl + "(A;;GRGX;;;$userSid)", 0) }
+$sddl = $taskObj.GetSecurityDescriptor(4) -replace "\(A;[^;]*;[^;]*;;;$([regex]::Escape($userSid))\)", ''   # DACL만
+$taskObj.SetSecurityDescriptor($sddl + "(A;;FRFX;;;$userSid)", 0)
 Write-Host "등록 완료: 작업 '$TaskName' → $JavaExe $argLine (작업 폴더 $Root). $($cred.UserName)에 시작·중지 권한"
 Write-Host "처음 한 번은 jar가 없으므로 배포 스크립트(deploy-backend.ps1 -Jar ...)로 첫 버전을 배포하세요."
 Write-Host ""
 Write-Host "다음을 확인하세요 (이 스크립트는 실행하지 않습니다):"
 Write-Host " (a) 러너 계정이 $Root 에 쓰기 권한이 있어야 합니다. 관리자 PowerShell에서 예:"
 Write-Host "     icacls `"$Root`" /grant `"${User}:(OI)(CI)M`""
-Write-Host " (b) 로컬 계정에는 '일괄 작업으로 로그온' 권한이 필요합니다. 작업 등록이 이 권한을 부여하지만 정책상 막히면 IT에 문의하세요."
+Write-Host " (b) '일괄 작업으로 로그온' 권한은 이 스크립트가 줍니다. 도메인 정책이 덮어쓰면 작업이 실행되지 않으니(이벤트 104, 0x80070569) IT에 문의하세요."
 Write-Host " (c) 러너 계정으로 Stop-/Start-ScheduledTask가 되는지 Runner Check 또는 첫 배포에서 확인하세요."
