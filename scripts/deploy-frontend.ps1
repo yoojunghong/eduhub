@@ -41,8 +41,15 @@ if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force
 New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
 Copy-Item -LiteralPath $Source -Destination $new -Recurse
 # 2) 이름만 바꿔 교체: 현재 -> .prev(롤백용으로 한 단계 보관), .new -> 현재
-if (Test-Path -LiteralPath $prev) { Remove-Item -LiteralPath $prev -Recurse -Force }
-if (Test-Path -LiteralPath $dest) { Rename-Retry $dest $prev }
+#    직전 보관본(.prev)은 지우지 않고 .prev.old로 옮겨 두었다가 교체가 끝난 뒤 지운다 (중간에 실패해도 롤백 보관본이 남게)
+$prevOld = "$prev.old"
+if (Test-Path -LiteralPath $prevOld) { Remove-Item -LiteralPath $prevOld -Recurse -Force }
+if (Test-Path -LiteralPath $prev) { Rename-Retry $prev $prevOld }
+try {
+    if (Test-Path -LiteralPath $dest) { Rename-Retry $dest $prev }
+}
+catch { if (Test-Path -LiteralPath $prevOld) { Rename-Retry $prevOld $prev }; throw }   # 현재 버전은 그대로, 보관본 원복
 try { Rename-Retry $new $dest }
 catch { if (Test-Path -LiteralPath $prev) { Rename-Retry $prev $dest }; throw }   # 실패하면 이전 버전을 제자리로
+if (Test-Path -LiteralPath $prevOld) { Remove-Item -LiteralPath $prevOld -Recurse -Force }
 Write-Host "배포 완료: $App -> $dest"

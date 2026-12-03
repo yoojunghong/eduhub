@@ -48,4 +48,4 @@ ehthumbs.db
 .claude/worktrees/
 
 # 배포된 화면 파일은 저장소에 넣지 않는다
-run/
+/run/

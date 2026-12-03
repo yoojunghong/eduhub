@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/deploy-frontend.sh - deploy-frontend.ps1과 같은 동작 (macOS·Linux)
-# 사용: deploy-frontend.sh <shell|course-mfe|enrollment-mfe> [빌드 폴더] [--rollback]
+# 사용: bash scripts/deploy-frontend.sh <shell|course-mfe|enrollment-mfe> [빌드 폴더] [--rollback]
 #       WEB_ROOT 환경 변수로 화면 폴더 지정 (기본: 프로젝트 루트의 run/web)
 set -euo pipefail
 APP="${1:?앱 이름 (shell|course-mfe|enrollment-mfe)}"; SRC=""; ROLLBACK=false
@@ -32,10 +32,17 @@ SRC="${SRC:-$HERE/../frontend/apps/$APP/dist}"
 # 1) 새 버전을 옆 폴더(.new)에 모두 복사
 rm -rf "$NEW"; mkdir -p "$(dirname "$DEST")"; cp -r "$SRC" "$NEW"
 # 2) 이름만 바꿔 교체: 현재 -> .prev, .new -> 현재
-rm -rf "$PREV"
-if [[ -d "$DEST" ]]; then mv "$DEST" "$PREV"; fi
+#    직전 보관본은 .prev.old로 옮겨 두었다가 교체가 끝난 뒤 지운다 (중간에 실패해도 롤백 보관본이 남게)
+PREV_OLD="$PREV.old"
+rm -rf "$PREV_OLD"
+if [[ -d "$PREV" ]]; then mv "$PREV" "$PREV_OLD"; fi
+if [[ -d "$DEST" ]] && ! mv "$DEST" "$PREV"; then
+  if [[ -d "$PREV_OLD" ]]; then mv "$PREV_OLD" "$PREV"; fi   # 현재 버전은 그대로, 보관본 원복
+  exit 1
+fi
 if ! mv "$NEW" "$DEST"; then
   if [[ -d "$PREV" ]]; then mv "$PREV" "$DEST"; fi   # 실패하면 이전 버전을 제자리로
   exit 1
 fi
+rm -rf "$PREV_OLD"
 echo "배포 완료: $APP -> $DEST"
